@@ -1,0 +1,39 @@
+seed: 42
+data_dir: data
+work_dir: runs/exp1
+
+spm:
+  vocab_size: 16000
+  model_type: bpe
+  character_coverage: 0.9995
+
+train:
+  max_lines: null
+  max_tokens_per_batch: 4096
+  num_workers: 0
+  epochs: 10
+  lr: 3.0e-4
+  weight_decay: 0.01
+  warmup_steps: 2000
+  clip_grad_norm: 1.0
+  label_smoothing: 0.1
+  log_every: 100
+  save_every: 2000
+  eval_every: 1000
+
+model:
+  d_model: 512
+  nhead: 8
+  num_encoder_layers: 6
+  num_decoder_layers: 6
+  dim_feedforward: 2048
+  dropout: 0.1
+  share_embeddings: true
+  max_len: 512
+
+decode:
+  max_len: 128
+  beam_size: 4
+  length_penalty: 0.8
+
+
