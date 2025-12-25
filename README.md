@@ -25,7 +25,7 @@ python scripts/viz_data.py --data_dir data --out_dir runs/viz
 ### 2) 训练 SentencePiece（joint vocab）
 
 ```bash
-python scripts/train_spm.py --data_dir data --out_dir runs/exp1/spm --vocab_size 16000
+python scripts/train_spm.py --data_dir data --out_dir runs/exp1/spm --vocab_size 32000
 ```
 
 生成：

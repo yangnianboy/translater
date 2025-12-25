@@ -1,7 +1,10 @@
 from __future__ import annotations
 
-import argparse
+import sys
 from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+import argparse
 
 from src.tokenizer import train_sentencepiece_joint
 from src.utils import ensure_dir, read_lines

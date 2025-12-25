@@ -59,6 +59,7 @@ class TransformerNMT(nn.Module):
             dim_feedforward=dim_feedforward,
             dropout=dropout,
             batch_first=True,
+            enable_nested_tensor=False,
         )
         self.proj = nn.Linear(self.d_model, self.vocab_size, bias=False)
         if share_embeddings:

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
 import argparse
 import math
 import time
-from pathlib import Path
 
 import pandas as pd
 import torch
@@ -142,65 +145,70 @@ def main() -> None:
     pbar = tqdm(total=int(tcfg["epochs"]), desc="epochs", dynamic_ncols=True)
     start_time = time.time()
 
-    for epoch in range(int(tcfg["epochs"])):
-        ex_iter = make_train_iter()
-        for group in batch_by_tokens(ex_iter, max_tokens=int(tcfg["max_tokens_per_batch"])):
-            step += 1
-            b = collate_parallel(group, pad_id=tok.special.pad_id)
+    try:
+        for epoch in range(int(tcfg["epochs"])):
+            ex_iter = make_train_iter()
+            for group in batch_by_tokens(ex_iter, max_tokens=int(tcfg["max_tokens_per_batch"])):
+                step += 1
+                b = collate_parallel(group, pad_id=tok.special.pad_id)
 
-            warm = linear_warmup(step, int(tcfg["warmup_steps"]))
-            for pg in opt.param_groups:
-                pg["lr"] = lr * warm
+                warm = linear_warmup(step, int(tcfg["warmup_steps"]))
+                for pg in opt.param_groups:
+                    pg["lr"] = lr * warm
 
-            logits = model(
-                b.src.to(dev),
-                b.tgt_in.to(dev),
-                b.src_key_padding_mask.to(dev),
-                b.tgt_key_padding_mask.to(dev),
-            )
-            loss = criterion(logits.reshape(-1, logits.size(-1)), b.tgt_out.to(dev).reshape(-1))
-
-            opt.zero_grad(set_to_none=True)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), float(tcfg["clip_grad_norm"]))
-            opt.step()
-
-            if step % int(tcfg["log_every"]) == 0:
-                elapsed = time.time() - start_time
-                rows.append(
-                    {
-                        "step": step,
-                        "epoch": epoch,
-                        "loss": float(loss.item()),
-                        "ppl": float(math.exp(min(20.0, loss.item()))),
-                        "lr": float(opt.param_groups[0]["lr"]),
-                        "sec": float(elapsed),
-                    }
+                logits = model(
+                    b.src.to(dev),
+                    b.tgt_in.to(dev),
+                    b.src_key_padding_mask.to(dev),
+                    b.tgt_key_padding_mask.to(dev),
                 )
-                pd.DataFrame(rows).to_csv(log_path, index=False)
-                rows.clear()
+                loss = criterion(logits.reshape(-1, logits.size(-1)), b.tgt_out.to(dev).reshape(-1))
 
-            if step % int(tcfg["eval_every"]) == 0 and valid_batches:
-                v = eval_loss(model, valid_batches[: min(50, len(valid_batches))], tok.special.pad_id, criterion, dev)
-                with open(work_dir / "eval.txt", "a", encoding="utf-8") as f:
-                    f.write(f"{step}\t{v}\t{math.exp(min(20.0, v))}\n")
+                opt.zero_grad(set_to_none=True)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(model.parameters(), float(tcfg["clip_grad_norm"]))
+                opt.step()
 
-            if step % int(tcfg["save_every"]) == 0:
-                ckpt_path = work_dir / f"ckpt_step_{step}.pt"
-                torch.save(
-                    {
-                        "step": step,
-                        "cfg": cfg,
-                        "spm_model": str(spm_model),
-                        "model": model.state_dict(),
-                        "opt": opt.state_dict(),
-                    },
-                    ckpt_path,
-                )
+                if step % int(tcfg["log_every"]) == 0:
+                    elapsed = time.time() - start_time
+                    rows.append(
+                        {
+                            "step": step,
+                            "epoch": epoch,
+                            "loss": float(loss.item()),
+                            "ppl": float(math.exp(min(20.0, loss.item()))),
+                            "lr": float(opt.param_groups[0]["lr"]),
+                            "sec": float(elapsed),
+                        }
+                    )
+                    pd.DataFrame(rows).to_csv(log_path, index=False)
+                    rows.clear()
 
-        pbar.update(1)
+                if step % int(tcfg["eval_every"]) == 0 and valid_batches:
+                    v = eval_loss(
+                        model, valid_batches[: min(50, len(valid_batches))], tok.special.pad_id, criterion, dev
+                    )
+                    with open(work_dir / "eval.txt", "a", encoding="utf-8") as f:
+                        f.write(f"{step}\t{v}\t{math.exp(min(20.0, v))}\n")
 
-    pbar.close()
+                if step % int(tcfg["save_every"]) == 0:
+                    ckpt_path = work_dir / f"ckpt_step_{step}.pt"
+                    torch.save(
+                        {
+                            "step": step,
+                            "cfg": cfg,
+                            "spm_model": str(spm_model),
+                            "model": model.state_dict(),
+                            "opt": opt.state_dict(),
+                        },
+                        ckpt_path,
+                    )
+
+            pbar.update(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        pbar.close()
     ckpt_path = work_dir / f"ckpt_step_{step}.pt"
     torch.save(
         {
