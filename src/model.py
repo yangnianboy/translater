@@ -51,16 +51,27 @@ class TransformerNMT(nn.Module):
             self.vocab_size, self.d_model, padding_idx=self.pad_id
         )
         self.pos = PositionalEncoding(self.d_model, dropout=dropout, max_len=max_len)
-        self.tf = nn.Transformer(
-            d_model=self.d_model,
-            nhead=nhead,
-            num_encoder_layers=num_encoder_layers,
-            num_decoder_layers=num_decoder_layers,
-            dim_feedforward=dim_feedforward,
-            dropout=dropout,
-            batch_first=True,
-            enable_nested_tensor=False,
-        )
+        try:
+            self.tf = nn.Transformer(
+                d_model=self.d_model,
+                nhead=nhead,
+                num_encoder_layers=num_encoder_layers,
+                num_decoder_layers=num_decoder_layers,
+                dim_feedforward=dim_feedforward,
+                dropout=dropout,
+                batch_first=True,
+                enable_nested_tensor=False,
+            )
+        except TypeError:
+            self.tf = nn.Transformer(
+                d_model=self.d_model,
+                nhead=nhead,
+                num_encoder_layers=num_encoder_layers,
+                num_decoder_layers=num_decoder_layers,
+                dim_feedforward=dim_feedforward,
+                dropout=dropout,
+                batch_first=True,
+            )
         self.proj = nn.Linear(self.d_model, self.vocab_size, bias=False)
         if share_embeddings:
             self.proj.weight = self.src_embed.weight
